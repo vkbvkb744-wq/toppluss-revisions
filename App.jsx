@@ -618,7 +618,19 @@ export default function App() {
     };
     setOg("og:title",title);
     setOg("og:description",desc);
-    setOg("og:url",window.location.href);
+    // Per-page canonical (must match the URL being served, never the homepage for every route)
+    const canonicalPath=window.location.pathname.replace(/\/+$/,"")||"";
+    const canonicalHref="https://topplussrevisions.com"+canonicalPath;
+    let can=document.querySelector('link[rel="canonical"]');
+    if(!can){can=document.createElement("link");can.setAttribute("rel","canonical");document.head.appendChild(can);}
+    can.setAttribute("href",canonicalHref);
+    setOg("og:url",canonicalHref);
+    // Keep private pages out of the index
+    let rb=document.querySelector('meta[name="robots"]');
+    if(page==="dash"||page==="admin"){
+      if(!rb){rb=document.createElement("meta");rb.setAttribute("name","robots");document.head.appendChild(rb);}
+      rb.setAttribute("content","noindex, nofollow");
+    } else if(rb){rb.remove();}
     setOg("og:type","website");
     setOg("og:site_name","Toppluss Revisions");
   },[page,modal,prevMat]);
@@ -886,7 +898,7 @@ export default function App() {
     const send=async()=>{
       if(!email){showToast("Enter your email","err");return;}
       setLd(true);
-      const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:"https://www.topplussrevisions.com/#reset-password"});
+      const{error}=await supabase.auth.resetPasswordForEmail(email,{redirectTo:"https://topplussrevisions.com/#reset-password"});
       if(error) showToast("Failed: "+error.message,"err");
       else setSent(true);
       setLd(false);

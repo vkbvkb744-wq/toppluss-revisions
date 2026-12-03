@@ -4,12 +4,6 @@
   functions = "netlify/functions"
 
 [[redirects]]
-  from = "https://topplussrevisions.top/*"
-  to = "https://topplussrevisions.com/:splat"
-  status = 301
-  force = true
-
-[[redirects]]
   from = "/.netlify/functions/*"
   to = "/.netlify/functions/:splat"
   status = 200
