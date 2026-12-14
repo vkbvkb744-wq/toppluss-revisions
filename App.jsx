@@ -497,8 +497,14 @@ function SectionHead({ icon, title, sub }) {
   );
 }
 
+const PAGE_PATHS={home:"/",browse:"/browse",library:"/library"};
+const pageFromPath=()=>{
+  const p=window.location.pathname.replace(/\/+$/,"")||"/";
+  return Object.keys(PAGE_PATHS).find(k=>PAGE_PATHS[k]===p)||"home";
+};
+
 export default function App() {
-  const [page, setPage]       = useState("home");
+  const [page, setPage]       = useState(pageFromPath);
   const [user, setUser]       = useState(null);
   const [profile, setProfile] = useState(null);
   const [subscription, setSub]= useState(null);
@@ -619,7 +625,7 @@ export default function App() {
     setOg("og:title",title);
     setOg("og:description",desc);
     // Per-page canonical (must match the URL being served, never the homepage for every route)
-    const canonicalPath=window.location.pathname.replace(/\/+$/,"")||"";
+    const canonicalPath=(page==="browse"?"/browse":"/");
     const canonicalHref="https://topplussrevisions.com"+canonicalPath;
     let can=document.querySelector('link[rel="canonical"]');
     if(!can){can=document.createElement("link");can.setAttribute("rel","canonical");document.head.appendChild(can);}
@@ -627,13 +633,26 @@ export default function App() {
     setOg("og:url",canonicalHref);
     // Keep private pages out of the index
     let rb=document.querySelector('meta[name="robots"]');
-    if(page==="dash"||page==="admin"){
+    if(page==="dash"||page==="admin"||page==="library"){
       if(!rb){rb=document.createElement("meta");rb.setAttribute("name","robots");document.head.appendChild(rb);}
       rb.setAttribute("content","noindex, nofollow");
     } else if(rb){rb.remove();}
     setOg("og:type","website");
     setOg("og:site_name","Toppluss Revisions");
   },[page,modal,prevMat]);
+
+  // Keep the address bar in sync with the page (real URLs for /browse, /library)
+  useEffect(()=>{
+    const want=PAGE_PATHS[page];
+    if(want&&(window.location.pathname.replace(/\/+$/,"")||"/")!==want){
+      window.history.pushState({page},"",want+window.location.search);
+    }
+  },[page]);
+  useEffect(()=>{
+    const onPop=()=>setPage(pageFromPath());
+    window.addEventListener("popstate",onPop);
+    return()=>window.removeEventListener("popstate",onPop);
+  },[]);
 
   useEffect(()=>{
     supabase.auth.getSession().then(({data:{session}})=>{
