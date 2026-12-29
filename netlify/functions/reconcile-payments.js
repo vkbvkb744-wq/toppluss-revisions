@@ -89,14 +89,14 @@ exports.handler = async () => {
         }
 
         // Not activated yet — do it now, same logic as the webhook.
-        // Monthly = KSh 300, 6 Months = KSh 1,800, 12 Months = KSh 3,600.
-        // Anything below 300 falls through to "biweekly" (legacy: only
+        // Monthly = KSh 249, 6 Months = KSh 1,299, 12 Months = KSh 2,399.
+        // Anything below 249 falls through to "biweekly" (legacy: only
         // payments started at the old prices can land here).
         const amount = Math.round(parseFloat(data.invoice?.value || payment.amount || 0));
         const plan =
-          amount >= 3600 ? "annual" :
-          amount >= 1800 ? "sixmonth" :
-          amount >= 300 ? "monthly" :
+          amount >= 2399 ? "annual" :
+          amount >= 1299 ? "sixmonth" :
+          amount >= 249 ? "monthly" :
           "biweekly";
         const days = PLAN_DAYS[plan];
         const now = new Date();

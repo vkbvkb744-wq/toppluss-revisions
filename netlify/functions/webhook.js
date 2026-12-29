@@ -39,19 +39,19 @@ exports.handler = async (event) => {
     // transaction fee is deducted (e.g. a KES 300 payment can arrive as
     // net_amount ~290-295), which was pushing payments below plan
     // thresholds and misclassifying them into a cheaper tier. Round to
-    // guard against float rounding (e.g. 299.99).
+    // guard against float rounding (e.g. 248.99).
     const amount = Math.round(
       parseFloat(body.amount || body.value || body.net_amount || 0)
     );
 
     // Determine plan from amount paid (highest tier first)
-    // Monthly = KSh 300, 6 Months = KSh 1,800, 12 Months = KSh 3,600
-    // Anything below 300 falls through to "biweekly" (legacy: only payments
+    // Monthly = KSh 249, 6 Months = KSh 1,299, 12 Months = KSh 2,399
+    // Anything below 249 falls through to "biweekly" (legacy: only payments
     // started at the old prices before this change can land here).
     const plan =
-      amount >= 3600 ? "annual" :
-      amount >= 1800 ? "sixmonth" :
-      amount >= 300 ? "monthly" :
+      amount >= 2399 ? "annual" :
+      amount >= 1299 ? "sixmonth" :
+      amount >= 249 ? "monthly" :
       "biweekly";
 
     const days = PLAN_DAYS[plan];
