@@ -389,41 +389,6 @@ function DocPreview({ mat, migrate, height }) {
   return <PdfViewer url={url} height={height} title={mat.title} ver={mat.updated_at || mat.created_at || ""}/>;
 }
 
-// ── Free preview for non-subscribers: 1 minute each time they open a preview ──
-const FREE_PREVIEW_MS = 60000; // 1 minute
-
-const NAG_MSGS = [
-  "🔥 Like what you see? Subscribe to read it all",
-  "⏳ Your preview is running out…",
-  "🔒 Subscribe to keep reading & download",
-  "💳 Just KSh 249/month — unlimited downloads",
-  "⚡ Don't lose your place — subscribe now!",
-];
-
-// Countdown + nagging banner shown during the free preview. Reads time from an absolute
-// endsAt timestamp so it stays correct even if the parent re-renders.
-function PreviewNag({ endsAt, onSubscribe }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
-  const left = Math.max(0, endsAt - now);
-  const secs = Math.ceil(left / 1000);
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  const msg = left < 20000 ? NAG_MSGS[1] : NAG_MSGS[Math.floor((FREE_PREVIEW_MS - left) / 10000) % NAG_MSGS.length];
-  return (
-    <div style={{marginBottom:10}}>
-      <style>{`@keyframes trNagPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(255,180,0,0.5)}50%{transform:scale(1.025);box-shadow:0 0 14px 3px rgba(255,180,0,0.45)}}`}</style>
-      <div style={{display:"flex",alignItems:"center",gap:10,background:"rgba(231,76,60,0.14)",border:"1px solid rgba(231,76,60,0.4)",borderRadius:10,padding:"9px 11px",animation:"trNagPulse 1s ease-in-out infinite"}}>
-        <div style={{fontSize:20,fontWeight:900,color:"#fff",background:"#e74c3c",borderRadius:8,minWidth:48,height:36,padding:"0 6px",fontSize:16,display:"flex",alignItems:"center",justifyContent:"center"}}>{clock}</div>
-        <div style={{flex:1,minWidth:0,fontSize:12,fontWeight:700,color:"#ffb400",lineHeight:1.4}}>{msg}</div>
-        <button onClick={onSubscribe} style={{background:"linear-gradient(135deg,#ffb400,#ff7b00)",border:"none",color:"#000",borderRadius:8,padding:"7px 10px",fontWeight:800,fontSize:11,cursor:"pointer",flexShrink:0}}>Subscribe</button>
-      </div>
-      <div style={{height:4,borderRadius:2,background:"rgba(255,255,255,0.08)",marginTop:6,overflow:"hidden"}}>
-        <div style={{height:"100%",width:`${(left / FREE_PREVIEW_MS) * 100}%`,background:"linear-gradient(90deg,#e74c3c,#ffb400)",transition:"width 0.25s linear"}}/>
-      </div>
-    </div>
-  );
-}
-
 function Card({ m, getIcon, onPreview, onDownload, previewNote }) {
   return (
     <div className="glow-border" style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",borderRadius:14,overflow:"hidden",display:"flex",alignItems:"stretch",position:"relative"}}>
@@ -439,7 +404,7 @@ function Card({ m, getIcon, onPreview, onDownload, previewNote }) {
         <div style={{fontSize:13,fontWeight:700,color:"#fff",marginBottom:2,lineHeight:1.3,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{m.title}</div>
         {m.description&&<div style={{fontSize:11,color:"#777",marginBottom:4,lineHeight:1.4,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{m.description}</div>}
         <div style={{fontSize:11,color:"#555",marginBottom:9}}>{(m.subjects&&m.subjects.length>0)?m.subjects.join(", "):m.subject} · {m.type}</div>
-        {previewNote&&<div style={{display:"flex",alignItems:"center",gap:5,marginBottom:6,fontSize:10,fontWeight:700,color:"#2ecc71",letterSpacing:0.2}}><span style={{width:14,height:14,borderRadius:4,background:"linear-gradient(135deg,#ffb400,#ff7b00)",color:"#000",fontSize:7,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>T+</span>Free preview for 1 minute only</div>}
+        {previewNote&&<div style={{display:"flex",alignItems:"center",gap:5,marginBottom:6,fontSize:10,fontWeight:700,color:"#2ecc71",letterSpacing:0.2}}><span style={{width:14,height:14,borderRadius:4,background:"linear-gradient(135deg,#ffb400,#ff7b00)",color:"#000",fontSize:7,fontWeight:900,display:"inline-flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>T+</span>Free unlimited preview</div>}
         <div style={{display:"flex",gap:7}}>
           <button onClick={()=>onPreview(m)} style={{flex:1,background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.09)",color:"#ccc",borderRadius:8,padding:"7px 0",cursor:"pointer",fontWeight:600,fontSize:11}}>👁 Preview</button>
           <button onClick={()=>onDownload(m)} style={{flex:1,background:"linear-gradient(135deg,#ffb400,#ff7b00)",border:"none",color:"#000",borderRadius:8,padding:"7px 0",cursor:"pointer",fontWeight:800,fontSize:11}}>⬇ Download</button>
@@ -802,18 +767,6 @@ export default function App() {
   const isSubscribed=subscription?.active===true;
   const isAdmin=profile?.role==="admin";
 
-  // Free 1-minute preview for non-subscribers (see PreviewNag). Refs, not state, so the
-  // preview doesn't re-render/reload every second.
-  const freePreviewId=useRef(null);
-  const previewEndsAt=useRef(0);
-  useEffect(()=>{
-    if(modal!=="preview"||!prevMat||isSubscribed||isAdmin||freePreviewId.current!==prevMat.id) return;
-    const t=setTimeout(()=>{
-      setModal(user?"subscribe":"gate");
-      showToast("⏱ Preview ended — subscribe to keep reading","err");
-    },Math.max(0,previewEndsAt.current-Date.now()));
-    return()=>clearTimeout(t);
-  },[modal,prevMat,isSubscribed,isAdmin,user]);
   const userName=profile?.full_name||user?.email?.split("@")[0]||"Student";
 
   const filtMats=mats.filter(m=>{
@@ -868,12 +821,7 @@ export default function App() {
 
   const cardProps=(m)=>({
     m,getIcon,
-    onPreview:(mat)=>{
-      // Non-subscribers can preview as often as they like — each open gets a fresh 1 minute.
-      if(!isSubscribed&&!isAdmin){freePreviewId.current=mat.id;previewEndsAt.current=Date.now()+FREE_PREVIEW_MS;}
-      else freePreviewId.current=null;
-      setPrevMat(mat);setModal("preview");
-    },
+    onPreview:(mat)=>{setPrevMat(mat);setModal("preview");},
     onDownload:handleDL,
     previewNote:!isSubscribed&&!isAdmin,
   });
@@ -1354,9 +1302,6 @@ export default function App() {
     if(!prevMat) return null;
     const embedUrl = getEmbedUrl(prevMat.file_url);
     const fileIsR2 = isR2Url(prevMat.file_url);
-    const freePreview = !isSubscribed && !isAdmin && freePreviewId.current===prevMat.id;
-    const canView = isSubscribed || isAdmin || freePreview;
-    const lockOverlay = freePreview&&(<div style={{position:"absolute",inset:0,pointerEvents:"none",display:"flex",alignItems:"center",justifyContent:"center",zIndex:2,background:"rgba(0,0,0,0.12)"}}><span style={{transform:"rotate(-24deg)",fontSize:22,fontWeight:900,color:"#fff",opacity:0.22,letterSpacing:2,whiteSpace:"nowrap"}}>SUBSCRIBE TO READ MORE</span></div>);
     return(
       <div>
         <div style={{display:"flex",gap:12,marginBottom:14,alignItems:"center"}}>
@@ -1373,39 +1318,30 @@ export default function App() {
             {prevMat.description}
           </div>
         )}
-        {freePreview&&<PreviewNag endsAt={previewEndsAt.current} onSubscribe={()=>setModal(user?"subscribe":"gate")}/>}
         {prevMat.type==="Videos"?(
-          canView&&fileIsR2?(
+          fileIsR2?(
             <div style={{marginBottom:12}}>
               <div style={{fontSize:11,color:"#27ae60",fontWeight:700,marginBottom:6}}>✅ ☁ Streaming from R2 — Fast & Unlimited</div>
               <div style={{position:"relative",borderRadius:12,overflow:"hidden",border:"1px solid rgba(255,180,0,0.2)",background:"#000"}}>
-                <video src={prevMat.file_url} controls preload="metadata" style={{width:"100%",maxHeight:420,display:"block"}}>
+                <video src={prevMat.file_url} controls controlsList="nodownload" onContextMenu={(e)=>e.preventDefault()} preload="metadata" style={{width:"100%",maxHeight:420,display:"block"}}>
                   Your browser doesn't support inline video playback.
                 </video>
-                {lockOverlay}
               </div>
-            </div>
-          ):(isSubscribed||isAdmin)?(
-            <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,180,0,0.15)",borderRadius:12,padding:24,marginBottom:12,textAlign:"center"}}>
-              <div style={{fontSize:36,marginBottom:8}}>🎬</div>
-              <div style={{fontSize:13,fontWeight:700,color:"#fff",marginBottom:4}}>Streaming not available for this video yet</div>
-              <div style={{fontSize:11,color:"#888",lineHeight:1.6}}>This one's still on Drive — tap Download below to save it to your phone.</div>
             </div>
           ):(
             <div style={{background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,180,0,0.15)",borderRadius:12,padding:24,marginBottom:12,textAlign:"center"}}>
               <div style={{fontSize:36,marginBottom:8}}>🎬</div>
-              <div style={{fontSize:13,fontWeight:700,color:"#fff",marginBottom:4}}>Subscribe to Watch</div>
-              <div style={{fontSize:11,color:"#888",lineHeight:1.6}}>Subscribe to stream this video instantly, or download it to your phone.</div>
+              <div style={{fontSize:13,fontWeight:700,color:"#fff",marginBottom:4}}>Streaming not available for this video yet</div>
+              <div style={{fontSize:11,color:"#888",lineHeight:1.6}}>{isSubscribed||isAdmin?"This one's still on Drive — tap Download below to save it to your phone.":"Subscribe to download it to your phone."}</div>
             </div>
           )
-        ):canView&&embedUrl?(
+        ):embedUrl?(
           <div style={{marginBottom:12}}>
-            {!freePreview&&<div style={{fontSize:11,color:"#27ae60",fontWeight:700,marginBottom:6}}>
+            <div style={{fontSize:11,color:"#27ae60",fontWeight:700,marginBottom:6}}>
               ✅ Full document — read right here
-            </div>}
+            </div>
             <div style={{position:"relative",borderRadius:12,overflow:"hidden",border:"1px solid rgba(255,180,0,0.2)"}}>
               <DocPreview key={prevMat.id} mat={prevMat} migrate={migrateToR2} height={480}/>
-              {lockOverlay}
             </div>
           </div>
         ):(
@@ -1417,12 +1353,12 @@ export default function App() {
             </div>
             <div style={{position:"absolute",top:"50%",left:"50%",transform:"translate(-50%,-50%) rotate(-28deg)",opacity:0.08,fontSize:13,fontWeight:900,color:"#fff",whiteSpace:"nowrap",pointerEvents:"none",letterSpacing:1}}>www.topplussrevisions.com</div>
             <div style={{position:"absolute",bottom:0,left:0,right:0,height:60,background:"linear-gradient(transparent,rgba(13,25,41,0.98))",display:"flex",alignItems:"flex-end",justifyContent:"center",paddingBottom:8}}>
-              <span style={{fontSize:10,color:"#555",fontStyle:"italic"}}>{user?"Subscribe to preview full document":"Register free, then subscribe to unlock"}</span>
+              <span style={{fontSize:10,color:"#555",fontStyle:"italic"}}>Preview not available yet</span>
             </div>
           </div>
         )}
-        {user&&!isSubscribed&&(<div style={{background:"rgba(255,180,0,0.06)",border:"1px solid rgba(255,180,0,0.18)",borderRadius:9,padding:"10px",marginBottom:12,textAlign:"center"}}><span style={{fontSize:12,color:"#ffb400",fontWeight:600}}>🔐 Subscribe to read in full & download all documents</span></div>)}
-        {!user&&(<div style={{background:"rgba(255,180,0,0.06)",border:"1px solid rgba(255,180,0,0.18)",borderRadius:9,padding:"10px",marginBottom:12,textAlign:"center"}}><span style={{fontSize:12,color:"#ffb400",fontWeight:600}}>📖 Register free, then subscribe from KSh 249/month</span></div>)}
+        {user&&!isSubscribed&&(<div style={{background:"rgba(255,180,0,0.06)",border:"1px solid rgba(255,180,0,0.18)",borderRadius:9,padding:"10px",marginBottom:12,textAlign:"center"}}><span style={{fontSize:12,color:"#ffb400",fontWeight:600}}>🔐 Reading is free — subscribe to download all documents</span></div>)}
+        {!user&&(<div style={{background:"rgba(255,180,0,0.06)",border:"1px solid rgba(255,180,0,0.18)",borderRadius:9,padding:"10px",marginBottom:12,textAlign:"center"}}><span style={{fontSize:12,color:"#ffb400",fontWeight:600}}>📖 Reading is free — subscribe from KSh 249/month to download</span></div>)}
         <div style={{display:"flex",gap:8}}>
           <button onClick={()=>setModal(null)} style={{flex:1,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)",color:"#aaa",padding:"11px 0",borderRadius:9,cursor:"pointer",fontWeight:600,fontSize:13}}>Close</button>
           {!user?(<button onClick={()=>setModal("register")} className="glow-register" style={{flex:2,...btnPrimary,padding:"11px 0",borderRadius:9,fontSize:13}}>Register to Continue</button>
@@ -1997,7 +1933,7 @@ export default function App() {
         <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:18}}><span style={{fontSize:18}}>{isTeacherAcct?"👩‍🏫":"👤"}</span><h2 style={{margin:0,fontSize:17,fontFamily:"'Playfair Display',serif",color:"#fff",fontWeight:700}}>Welcome, {userName.split(" ")[0]}!</h2>{isTeacherAcct&&<span style={{fontSize:9,background:"rgba(255,180,0,0.15)",color:"#ffb400",borderRadius:6,padding:"2px 8px",fontWeight:700,textTransform:"uppercase"}}>Teacher</span>}</div>
         {expired&&(<div style={{background:"rgba(192,57,43,0.1)",border:"1px solid rgba(192,57,43,0.25)",borderRadius:12,padding:"14px",marginBottom:14}}><div style={{fontWeight:700,color:"#e74c3c",marginBottom:5}}>⚠️ Subscription Expired</div><p style={{color:"#aaa",fontSize:13,margin:"0 0 10px"}}>Your {subscription.plan} plan expired. Renew to restore access.</p><button onClick={()=>setModal("subscribe")} style={{...btnPrimary,padding:"10px 0"}}>Renew Now</button></div>)}
         {checkingSub&&(<div style={{background:"rgba(0,229,255,0.06)",border:"1px solid rgba(0,229,255,0.2)",borderRadius:12,padding:"14px",marginBottom:14,textAlign:"center"}}><div style={{fontWeight:700,color:"#00e5ff",marginBottom:5}}>⏳ Checking your subscription…</div><p style={{color:"#aaa",fontSize:13,margin:0}}>This can take up to a minute after payment. No need to pay again.</p></div>)}
-        {!isSubscribed&&!expired&&!checkingSub&&(<div style={{background:"rgba(192,57,43,0.1)",border:"1px solid rgba(192,57,43,0.3)",borderRadius:12,padding:"14px",marginBottom:14}}><div style={{fontWeight:700,color:"#e74c3c",marginBottom:5}}>🔒 No Active Subscription</div><p style={{color:"#aaa",fontSize:13,margin:"0 0 10px"}}>Subscribe to preview and download materials.</p><button onClick={()=>setModal("subscribe")} style={{...btnPrimary,padding:"10px 0"}}>Subscribe Now — From KSh 249/month</button></div>)}
+        {!isSubscribed&&!expired&&!checkingSub&&(<div style={{background:"rgba(192,57,43,0.1)",border:"1px solid rgba(192,57,43,0.3)",borderRadius:12,padding:"14px",marginBottom:14}}><div style={{fontWeight:700,color:"#e74c3c",marginBottom:5}}>🔒 No Active Subscription</div><p style={{color:"#aaa",fontSize:13,margin:"0 0 10px"}}>Previews are free. Subscribe to download materials.</p><button onClick={()=>setModal("subscribe")} style={{...btnPrimary,padding:"10px 0"}}>Subscribe Now — From KSh 249/month</button></div>)}
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
           {(isTeacherAcct?[
             {l:"Account Type",v:"Teacher",i:"👩‍🏫"},
